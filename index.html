@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>落ちものアクション</title>
+  <title>莉都の冒険～溝手家の試練編～</title>
   <style>
     * {
       box-sizing: border-box;
@@ -18,7 +18,6 @@
     #game-container {
       position: relative; width: 100vw; height: 100vh;
       max-width: 480px; margin: 0 auto;
-      /* ゲームプレイ中の背景：サイバーグラデーション */
       background: radial-gradient(circle at center, #1f1c2c 0%, #928dab 100%);
       overflow: hidden; touch-action: none;
     }
@@ -30,16 +29,16 @@
       display: flex; justify-content: space-between; font-size: 18px; font-weight: 900;
       color: #fff; text-shadow: 0 0 8px rgba(0,0,0,0.8), 2px 2px 0 #000;
       z-index: 5; pointer-events: none;
-      background: rgba(0, 0, 0, 0.3); padding: 8px 12px; border-radius: 20px;
-      backdrop-filter: blur(4px);
+      background: rgba(0, 0, 0, 0.4); padding: 8px 12px; border-radius: 20px;
+      backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.15);
     }
     
-    /* 高品質スタート＆リザルト画面 */
+    /* スタート＆リザルト画面 */
     #overlay {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       background: radial-gradient(circle at top, #2b1055, #7597de);
       display: flex; flex-direction: column;
-      justify-content: center; align-items: center; z-index: 10; padding: 25px;
+      justify-content: center; align-items: center; z-index: 10; padding: 20px;
       color: #fff; touch-action: auto;
     }
     
@@ -48,26 +47,26 @@
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 24px;
-      padding: 30px 20px;
-      width: 90%;
+      padding: 25px 15px;
+      width: 92%;
       box-shadow: 0 15px 35px rgba(0,0,0,0.4);
       display: flex; flex-direction: column; align-items: center;
     }
 
     .pop-title {
-      font-size: 34px; font-weight: 900; color: #00f2fe;
-      text-shadow: 0 0 10px #00f2fe, 0 0 20px #4facfe, 3px 3px 0 #000;
-      margin-bottom: 15px; line-height: 1.2; letter-spacing: 1px;
+      font-size: 24px; font-weight: 900; color: #ffeb3b;
+      text-shadow: 0 0 10px #ff9800, 0 0 20px #ff5722, 2px 2px 0 #000;
+      margin-bottom: 15px; line-height: 1.3; letter-spacing: 1px;
     }
     
     .pop-desc {
-      font-size: 15px; font-weight: 600; color: #e0e0e0;
-      background: rgba(0, 0, 0, 0.3); padding: 14px 18px; border-radius: 16px;
+      font-size: 14px; font-weight: 600; color: #e0e0e0;
+      background: rgba(0, 0, 0, 0.35); padding: 12px 15px; border-radius: 16px;
       margin-bottom: 20px; line-height: 1.6; border: 1px solid rgba(255,255,255,0.1);
     }
     
     button {
-      padding: 16px 42px; font-size: 22px; font-weight: 900;
+      padding: 16px 40px; font-size: 22px; font-weight: 900;
       background: linear-gradient(135deg, #ff0844 0%, #ffb199 100%); color: #fff;
       border: 3px solid #fff; border-radius: 50px;
       box-shadow: 0 0 15px rgba(255,8,68,0.6), 0 6px 0 #b3002d;
@@ -77,10 +76,10 @@
     }
     button:active { transform: translateY(4px); box-shadow: 0 0 10px rgba(255,8,68,0.4), 0 2px 0 #b3002d; }
     
-    .rank-s { color: #ff007f; font-size: 40px; font-weight: 900; text-shadow: 0 0 10px #ff007f; }
-    .rank-a { color: #ffab00; font-size: 36px; font-weight: 900; text-shadow: 0 0 10px #ffab00; }
-    .rank-b { color: #00e676; font-size: 36px; font-weight: 900; text-shadow: 0 0 10px #00e676; }
-    .rank-c { color: #00b0ff; font-size: 36px; font-weight: 900; text-shadow: 0 0 10px #00b0ff; }
+    .rank-s { color: #ff007f; font-size: 38px; font-weight: 900; text-shadow: 0 0 10px #ff007f; }
+    .rank-a { color: #ffab00; font-size: 34px; font-weight: 900; text-shadow: 0 0 10px #ffab00; }
+    .rank-b { color: #00e676; font-size: 34px; font-weight: 900; text-shadow: 0 0 10px #00e676; }
+    .rank-c { color: #00b0ff; font-size: 34px; font-weight: 900; text-shadow: 0 0 10px #00b0ff; }
   </style>
 </head>
 <body>
@@ -89,13 +88,13 @@
   <div id="ui">
     <div id="hp">HP: ❤️❤️❤️</div>
     <div id="score">SCORE: 0</div>
-    <div id="timer">60s</div>
+    <div id="timer">30s</div>
   </div>
   <canvas id="gameCanvas"></canvas>
   <div id="overlay">
     <div class="card-panel">
-      <div class="pop-title" id="title">✦ DROP ACTION ✦</div>
-      <div class="pop-desc" id="desc">画面の左右長押しで素早く移動！<br>アイテムを集めて1分間生き残ろう！</div>
+      <div class="pop-title" id="title">⚔️ 莉都の冒険 ⚔️<br><span style="font-size: 18px; color: #fff;">～溝手家の試練編～</span></div>
+      <div class="pop-desc" id="desc">画面の左右長押しで素早く移動！<br>迫りくる試練を乗り越え30秒間生き残れ！</div>
       <button id="start-btn" onclick="startGame()">START GAME</button>
     </div>
   </div>
@@ -106,7 +105,7 @@
 <script>
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-// --- Web Audio API 効果音生成エンジン（音量強化版） ---
+// --- Web Audio API 効果音生成エンジン（大音量＆追加エフェクト版） ---
 const AudioContext = window.AudioContext || window.webkitAudioContext;
 let audioCtx;
 
@@ -119,46 +118,58 @@ function playSE(type) {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
 
-  if (type === 'get') { // 加点音（音量UP：大音量の爽快音）
+  if (type === 'get') { // 加点音（音量最大級）
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(523.25, now);
-    osc.frequency.exponentialRampToValueAtTime(987.77, now + 0.15);
-    gain.gain.setValueAtTime(0.7, now); // 音量を0.3 -> 0.7へ増幅
+    osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.15);
+    gain.gain.setValueAtTime(1.0, now);
     gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.15);
-  } else if (type === 'damage') { // 爆弾音（音量UP：重低音ダメージ）
+  } else if (type === 'damage') { // 爆弾音（爆音ダメージ）
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(180, now);
-    osc.frequency.exponentialRampToValueAtTime(20, now + 0.35);
-    gain.gain.setValueAtTime(0.8, now); // 音量を0.4 -> 0.8へ増幅
-    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.4);
+    gain.gain.setValueAtTime(1.0, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(now); osc.stop(now + 0.35);
+    osc.start(now); osc.stop(now + 0.4);
+  } else if (type === 'thousand') { // 1,000点ごとの特殊ファンファーレ
+    [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.06);
+      gain.gain.setValueAtTime(0.9, now + i * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.06 + 0.25);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.25);
+    });
   } else if (type === 'btn') { // ボタン音
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(440, now);
     osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
-    gain.gain.setValueAtTime(0.5, now);
+    gain.gain.setValueAtTime(0.7, now);
     gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(now); osc.stop(now + 0.1);
-  } else if (type === 'clear') { // ファンファーレ
-    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+  } else if (type === 'clear') { // クリア豪華ファンファーレ
+    const notes = [523.25, 659.25, 783.99, 1046.50, 880, 1046.50, 1318.51];
+    notes.forEach((freq, i) => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.1);
-      gain.gain.setValueAtTime(0.5, now + i * 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.3);
+      osc.frequency.setValueAtTime(freq, now + i * 0.12);
+      gain.gain.setValueAtTime(0.9, now + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.12 + 0.4);
       osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now + i * 0.1); osc.stop(now + i * 0.1 + 0.3);
+      osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.4);
     });
   }
 }
@@ -197,12 +208,15 @@ const bgm       = document.getElementById('bgm');
 
 let score = 0;
 let hp = 3;
-let timeLeft = 60;
+let timeLeft = 30; // 制限時間 30秒
 let isPlaying = false;
 let gameInterval, timerInterval, spawnInterval;
 
-const player = { x: 200, y: 680, w: 80, h: 80, speed: 10, dx: 0 };
+const player = { x: 200, y: 680, w: 80, h: 80, speed: 11, dx: 0 };
 let items = [];
+let particles = [];
+let lastMilestone = 0;
+let flashAlpha = 0;
 
 function handleTouch(e) {
   if (!isPlaying) return;
@@ -227,7 +241,8 @@ function startGame() {
   initAudio();
   playSE('btn');
   
-  score = 0; hp = 3; timeLeft = 60; items = []; player.x = 200; isPlaying = true;
+  score = 0; hp = 3; timeLeft = 30; items = []; particles = []; lastMilestone = 0; player.x = 200; isPlaying = true;
+  bgm.playbackRate = 1.0; // BGM速度を初期化
   updateUI();
   document.getElementById('overlay').style.display = 'none';
   bgm.currentTime = 0;
@@ -236,7 +251,7 @@ function startGame() {
   clearInterval(gameInterval); clearInterval(timerInterval); clearInterval(spawnInterval);
 
   gameInterval = setInterval(update, 1000 / 60);
-  spawnInterval = setInterval(spawnItem, 350);
+  spawnInterval = setInterval(spawnItem, 280); // 難易度上昇：出現頻度を向上
   timerInterval = setInterval(() => {
     timeLeft--;
     updateUI();
@@ -248,18 +263,40 @@ function updateUI() {
   document.getElementById('score').innerText = `SCORE: ${score}`;
   document.getElementById('timer').innerText = `${timeLeft}s`;
   document.getElementById('hp').innerText = `HP: ` + '❤️'.repeat(hp) + '🖤'.repeat(3 - hp);
+
+  // 残機1の時にBGM速度を1.5倍に変更
+  if (isPlaying && bgm) {
+    if (hp === 1) {
+      bgm.playbackRate = 1.5;
+    } else {
+      bgm.playbackRate = 1.0;
+    }
+  }
 }
 
 function spawnItem() {
-  const progress = (60 - timeLeft) / 60;
-  const isBomb = Math.random() < (0.25 + progress * 0.25);
-  const baseSpeed = 6 + progress * 6;
+  const progress = (30 - timeLeft) / 30;
+  const isBomb = Math.random() < (0.35 + progress * 0.25); // 難易度上昇：爆弾確率高め
+  const baseSpeed = 8 + progress * 7; // 難易度上昇：速度高速化
   items.push({
     x: Math.random() * (canvas.width - 60),
     y: -60, w: 60, h: 60,
-    speed: baseSpeed + Math.random() * 2,
+    speed: baseSpeed + Math.random() * 3,
     type: isBomb ? 'bomb' : 'item'
   });
+}
+
+function triggerThousandEffect() {
+  playSE('thousand');
+  flashAlpha = 0.6; // 画面フラッシュ発光
+  for (let i = 0; i < 40; i++) {
+    particles.push({
+      x: canvas.width / 2, y: canvas.height / 2,
+      vx: (Math.random() - 0.5) * 16, vy: (Math.random() - 0.5) * 16,
+      color: `hsl(${Math.random() * 60 + 40}, 100%, 50%)`,
+      size: Math.random() * 10 + 5, life: 1.0
+    });
+  }
 }
 
 function update() {
@@ -268,13 +305,15 @@ function update() {
   if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
+
+  // プレイヤー描画
   if (playerImg.complete && playerImg.naturalWidth !== 0) {
     ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
   } else {
     ctx.fillStyle = '#00bcd4'; ctx.fillRect(player.x, player.y, player.w, player.h);
   }
 
+  // 落ちもの更新＆描画
   for (let i = items.length - 1; i >= 0; i--) {
     let item = items[i];
     item.y += item.speed;
@@ -287,11 +326,18 @@ function update() {
       else { ctx.fillStyle = '#f44336'; ctx.fillRect(item.x, item.y, item.w, item.h); }
     }
 
+    // 命中判定
     if (item.x < player.x + player.w - 10 && item.x + item.w > player.x + 10 &&
         item.y < player.y + player.h - 10 && item.y + item.h > player.y + 10) {
       if (item.type === 'item') {
         score += 100;
         playSE('get');
+        
+        // 1000点毎の判定
+        if (score > 0 && Math.floor(score / 1000) > lastMilestone) {
+          lastMilestone = Math.floor(score / 1000);
+          triggerThousandEffect();
+        }
       } else {
         hp--;
         playSE('damage');
@@ -304,6 +350,27 @@ function update() {
 
     if (item.y > canvas.height) items.splice(i, 1);
   }
+
+  // パーティクル（特殊エフェクト）処理
+  for (let i = particles.length - 1; i >= 0; i--) {
+    let p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life -= 0.025;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 1000点達成フラッシュエフェクト
+  if (flashAlpha > 0) {
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 223, 0, ${flashAlpha})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    flashAlpha -= 0.04;
+    ctx.restore();
+  }
 }
 
 function endGame(isClear) {
@@ -315,17 +382,18 @@ function endGame(isClear) {
   else playSE('damage');
 
   let rank = "C"; let rankClass = "rank-c";
-  if (score >= 2000) { rank = "S"; rankClass = "rank-s"; }
-  else if (score >= 1400) { rank = "A"; rankClass = "rank-a"; }
-  else if (score >= 800) { rank = "B"; rankClass = "rank-b"; }
+  if (score >= 1800) { rank = "S"; rankClass = "rank-s"; }
+  else if (score >= 1200) { rank = "A"; rankClass = "rank-a"; }
+  else if (score >= 700) { rank = "B"; rankClass = "rank-b"; }
 
   const overlay = document.getElementById('overlay');
-  document.getElementById('title').innerHTML = isClear ? "🎉 MISSION CLEAR 🎉" : "💥 GAME OVER 💥";
+  document.getElementById('title').innerHTML = isClear ? "🎉 試練突破！ 🎉" : "💥 試練失敗… 💥";
   
-  const shareText = encodeURIComponent(`【DROP ACTION】\nスコア: ${score}点 (ランク: ${rank})\n${isClear ? "1分間見事生存！" : "途中リタイア…"}\nみんなも挑戦してみてね！`);
+  const shareText = encodeURIComponent(`【莉都の冒険～溝手家の試練編～】\nスコア: ${score}点 (ランク: ${rank})\n${isClear ? "見事、溝手家の試練を乗り越えた！" : "試練の前に倒れた…"}\nみんなも挑戦してみてね！`);
   const shareUrl = encodeURIComponent(window.location.href);
   
   document.getElementById('desc').innerHTML = `
+    ${isClear ? '<div style="color:#ffeb3b; font-size:18px; font-weight:bold; margin-bottom:8px;">🌟 MISSION CLEAR 🌟</div>' : ''}
     最終スコア: <strong>${score}</strong> 点<br>
     評価ランク: <span class="${rankClass}">${rank}</span><br><br>
     <a href="https://twitter.com/intent/tweet?text=${shareText}&url=${shareUrl}" target="_blank" style="color:#00f2fe; font-weight:bold; font-size:18px; text-decoration:none;">📱 X(Twitter)で結果をシェア</a>
