@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>落ちものアクション</title>
   <style>
-    /* 長押し選択やポップアップを防止（UI部分は除外） */
     * {
       box-sizing: border-box;
       -webkit-touch-callout: none;
@@ -13,36 +12,53 @@
       user-select: none;
     }
     body {
-      margin: 0; padding: 0; background: #111; color: #fff;
-      font-family: sans-serif; text-align: center; overflow: hidden;
+      margin: 0; padding: 0; background: #222; color: #fff;
+      font-family: 'Hiragino Sans', 'Arial Round MT Bold', sans-serif; text-align: center; overflow: hidden;
     }
     #game-container {
       position: relative; width: 100vw; height: 100vh;
-      max-width: 480px; margin: 0 auto; background: #222; overflow: hidden;
+      max-width: 480px; margin: 0 auto; background: #1a1a2e; overflow: hidden;
       touch-action: none;
     }
     canvas { display: block; width: 100%; height: 100%; }
     #ui {
-      position: absolute; top: 10px; left: 15px; right: 15px;
-      display: flex; justify-content: space-between; font-size: 18px; font-weight: bold;
-      text-shadow: 1px 1px 3px #000; z-index: 5; pointer-events: none;
+      position: absolute; top: 12px; left: 15px; right: 15px;
+      display: flex; justify-content: space-between; font-size: 18px; font-weight: 900;
+      color: #fff; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+      z-index: 5; pointer-events: none;
     }
     #overlay {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.85); display: flex; flex-direction: column;
-      justify-content: center; align-items: center; z-index: 10; padding: 20px;
-      touch-action: auto;
+      background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 10; padding: 25px;
+      color: #333; touch-action: auto;
+    }
+    .pop-title {
+      font-size: 32px; font-weight: 900; color: #ff3366;
+      text-shadow: 3px 3px 0 #fff, 5px 5px 0 rgba(0,0,0,0.15);
+      margin-bottom: 10px; line-height: 1.2;
+    }
+    .pop-desc {
+      font-size: 16px; font-weight: bold; color: #444;
+      background: rgba(255,255,255,0.8); padding: 12px 20px; border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 15px;
     }
     button {
-      padding: 14px 28px; font-size: 20px; background: #ff9800; color: #fff;
-      border: none; border-radius: 30px; margin-top: 20px; font-weight: bold;
-      box-shadow: 0 4px 10px rgba(255,152,0,0.4); cursor: pointer;
+      padding: 16px 36px; font-size: 22px; font-weight: 900;
+      background: linear-gradient(0deg, #ff9800 0%, #ffc107 100%); color: #fff;
+      border: 4px solid #fff; border-radius: 50px;
+      box-shadow: 0 6px 0 #d32f2f, 0 10px 15px rgba(0,0,0,0.2);
+      cursor: pointer; transition: transform 0.1s;
       -webkit-tap-highlight-color: transparent;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
     }
-    .rank-s { color: #ffd700; font-size: 32px; font-weight: bold; }
-    .rank-a { color: #ff4081; font-size: 28px; font-weight: bold; }
-    .rank-b { color: #00e676; font-size: 28px; font-weight: bold; }
-    .rank-c { color: #29b6f6; font-size: 28px; font-weight: bold; }
+    button:active { transform: translateY(4px); box-shadow: 0 2px 0 #d32f2f; }
+    
+    .rank-s { color: #ff0055; font-size: 38px; font-weight: 900; text-shadow: 2px 2px 0 #fff; }
+    .rank-a { color: #ff9900; font-size: 34px; font-weight: 900; text-shadow: 2px 2px 0 #fff; }
+    .rank-b { color: #00cc66; font-size: 34px; font-weight: 900; text-shadow: 2px 2px 0 #fff; }
+    .rank-c { color: #0099ff; font-size: 34px; font-weight: 900; text-shadow: 2px 2px 0 #fff; }
   </style>
 </head>
 <body>
@@ -55,41 +71,93 @@
   </div>
   <canvas id="gameCanvas"></canvas>
   <div id="overlay">
-    <h1 id="title">落ちものアクション</h1>
-    <p id="desc">画面の左右を長押しして移動！<br>アイテムを集めて1分間生き残ろう！</p>
-    <button id="start-btn" onclick="startGame()">ゲームスタート</button>
+    <div class="pop-title" id="title">🍬 落ちもの 🍬<br>アクション</div>
+    <div class="pop-desc" id="desc">画面の左右長押しで移動！<br>アイテムを集めて1分間生き残ろう！</div>
+    <button id="start-btn" onclick="startGame()">スタート！</button>
   </div>
 </div>
 
 <audio id="bgm" src="bgm.mp3" loop></audio>
 
 <script>
-// Safariの右クリック/コンテキストメニューのみ防止
 document.addEventListener('contextmenu', e => e.preventDefault());
 
+// --- Web Audio API 効果音生成エンジン ---
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playSE(type) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+
+  if (type === 'get') { // 加点音（明るいポロロン音）
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, now); // C5
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.15);
+  } else if (type === 'damage') { // 爆弾音（低いドカーン音）
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.3);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.3);
+  } else if (type === 'btn') { // ボタンタップ音
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.08);
+  } else if (type === 'clear') { // クリアファンファーレ
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.1);
+      gain.gain.setValueAtTime(0.2, now + i * 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.3);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.1); osc.stop(now + i * 0.1 + 0.3);
+    });
+  }
+}
+
+// --- ゲームメイン処理 ---
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 canvas.width = 480;
 canvas.height = 800;
 
-// グリーンバック透明化関数
 function loadChromaKeyImage(src) {
   const img = new Image();
   const processedImg = new Image();
   img.crossOrigin = "Anonymous";
   img.onload = () => {
     const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = img.width;
-    tempCanvas.height = img.height;
+    tempCanvas.width = img.width; tempCanvas.height = img.height;
     const tempCtx = tempCanvas.getContext('2d');
     tempCtx.drawImage(img, 0, 0);
     const imgData = tempCtx.getImageData(0, 0, img.width, img.height);
     const data = imgData.data;
-    
-    // 緑色のピクセルを検出して透明化
     for (let i = 0; i < data.length; i += 4) {
-      const r = data[i], g = data[i+1], b = data[i+2];
-      if (g > 100 && r < 100 && b < 100) { data[i+3] = 0; }
+      if (data[i+1] > 100 && data[i] < 100 && data[i+2] < 100) { data[i+3] = 0; }
     }
     tempCtx.putImageData(imgData, 0, 0);
     processedImg.src = tempCanvas.toDataURL();
@@ -98,7 +166,6 @@ function loadChromaKeyImage(src) {
   return processedImg;
 }
 
-// 素材画像の読み込み
 const playerImg = loadChromaKeyImage('player.png');
 const itemImg   = loadChromaKeyImage('item.png');
 const bombImg   = loadChromaKeyImage('bomb.png');
@@ -106,27 +173,21 @@ const bgm       = document.getElementById('bgm');
 
 let score = 0;
 let hp = 3;
-let timeLeft = 60; // 制限時間 60秒
+let timeLeft = 60;
 let isPlaying = false;
 let gameInterval, timerInterval, spawnInterval;
 
 const player = { x: 200, y: 680, w: 80, h: 80, speed: 10, dx: 0 };
 let items = [];
 
-// 操作系：ゲームプレイ中の画面タッチ処理
 function handleTouch(e) {
   if (!isPlaying) return;
   if (e.touches.length === 0) { player.dx = 0; return; }
-  
   const touchX = e.touches[0].clientX;
   const rect = canvas.getBoundingClientRect();
   const canvasTouchX = touchX - rect.left;
-  
-  if (canvasTouchX < rect.width / 2) {
-    player.dx = -player.speed; // 左半分で左へ
-  } else {
-    player.dx = player.speed;  // 右半分で右へ
-  }
+  if (canvasTouchX < rect.width / 2) player.dx = -player.speed;
+  else player.dx = player.speed;
 }
 
 canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleTouch(e); }, { passive: false });
@@ -139,24 +200,19 @@ canvas.addEventListener('touchend', (e) => {
 }, { passive: false });
 
 function startGame() {
-  score = 0;
-  hp = 3;
-  timeLeft = 60;
-  items = [];
-  player.x = 200;
-  isPlaying = true;
+  initAudio();
+  playSE('btn');
   
+  score = 0; hp = 3; timeLeft = 60; items = []; player.x = 200; isPlaying = true;
   updateUI();
   document.getElementById('overlay').style.display = 'none';
   bgm.currentTime = 0;
   bgm.play().catch(() => {});
 
-  clearInterval(gameInterval);
-  clearInterval(timerInterval);
-  clearInterval(spawnInterval);
+  clearInterval(gameInterval); clearInterval(timerInterval); clearInterval(spawnInterval);
 
   gameInterval = setInterval(update, 1000 / 60);
-  spawnInterval = setInterval(spawnItem, 350); // 1分用に湧き頻度アップ
+  spawnInterval = setInterval(spawnItem, 350);
   timerInterval = setInterval(() => {
     timeLeft--;
     updateUI();
@@ -171,17 +227,12 @@ function updateUI() {
 }
 
 function spawnItem() {
-  // 1分間で加速するように調整
   const progress = (60 - timeLeft) / 60;
-  const bombRatio = 0.25 + progress * 0.25; // 爆弾率 25% → 50%
-  const isBomb = Math.random() < bombRatio;
-  
-  const baseSpeed = 6 + progress * 6; // 速度 6 → 12 へ上昇
-  
+  const isBomb = Math.random() < (0.25 + progress * 0.25);
+  const baseSpeed = 6 + progress * 6;
   items.push({
     x: Math.random() * (canvas.width - 60),
-    y: -60,
-    w: 60, h: 60,
+    y: -60, w: 60, h: 60,
     speed: baseSpeed + Math.random() * 2,
     type: isBomb ? 'bomb' : 'item'
   });
@@ -194,15 +245,12 @@ function update() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   
-  // 自機描画
   if (playerImg.complete && playerImg.naturalWidth !== 0) {
     ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
   } else {
-    ctx.fillStyle = '#00bcd4';
-    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '#00bcd4'; ctx.fillRect(player.x, player.y, player.w, player.h);
   }
 
-  // アイテム描画＆更新
   for (let i = items.length - 1; i >= 0; i--) {
     let item = items[i];
     item.y += item.speed;
@@ -215,18 +263,15 @@ function update() {
       else { ctx.fillStyle = '#f44336'; ctx.fillRect(item.x, item.y, item.w, item.h); }
     }
 
-    // 当たり判定
     if (item.x < player.x + player.w - 10 && item.x + item.w > player.x + 10 &&
         item.y < player.y + player.h - 10 && item.y + item.h > player.y + 10) {
       if (item.type === 'item') {
         score += 100;
+        playSE('get');
       } else {
         hp--;
-        if (hp <= 0) {
-          updateUI();
-          endGame(false);
-          return;
-        }
+        playSE('damage');
+        if (hp <= 0) { updateUI(); endGame(false); return; }
       }
       updateUI();
       items.splice(i, 1);
@@ -238,22 +283,20 @@ function update() {
 }
 
 function endGame(isClear) {
-  isPlaying = false;
-  player.dx = 0;
-  clearInterval(gameInterval);
-  clearInterval(timerInterval);
-  clearInterval(spawnInterval);
+  isPlaying = false; player.dx = 0;
+  clearInterval(gameInterval); clearInterval(timerInterval); clearInterval(spawnInterval);
   bgm.pause();
 
-  // 1分間用のスコアランク基準
-  let rank = "C";
-  let rankClass = "rank-c";
+  if (isClear) playSE('clear');
+  else playSE('damage');
+
+  let rank = "C"; let rankClass = "rank-c";
   if (score >= 2000) { rank = "S"; rankClass = "rank-s"; }
   else if (score >= 1400) { rank = "A"; rankClass = "rank-a"; }
   else if (score >= 800) { rank = "B"; rankClass = "rank-b"; }
 
   const overlay = document.getElementById('overlay');
-  document.getElementById('title').innerText = isClear ? "🎉 CLEAR! 🎉" : "💥 GAME OVER 💥";
+  document.getElementById('title').innerHTML = isClear ? "🎉 CLEAR! 🎉" : "💥 GAME OVER 💥";
   
   const shareText = encodeURIComponent(`【落ちものアクション】\nスコア: ${score}点 (ランク: ${rank})\n${isClear ? "1分間見事生存！" : "途中リタイア…"}\nみんなも挑戦してみてね！`);
   const shareUrl = encodeURIComponent(window.location.href);
