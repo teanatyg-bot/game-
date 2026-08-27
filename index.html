@@ -2,45 +2,59 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>落ちものアクション</title>
   <style>
-    * { touch-action: manipulation; box-sizing: border-box; }
+    /* 長押し選択やポップアップを防止 */
+    * {
+      touch-action: none;
+      box-sizing: border-box;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
     body {
-      margin: 0; padding: 0; background: #222; color: #fff;
+      margin: 0; padding: 0; background: #111; color: #fff;
       font-family: sans-serif; text-align: center; overflow: hidden;
     }
     #game-container {
       position: relative; width: 100vw; height: 100vh;
-      max-width: 480px; margin: 0 auto; background: #333; overflow: hidden;
+      max-width: 480px; margin: 0 auto; background: #222; overflow: hidden;
     }
     canvas { display: block; width: 100%; height: 100%; }
     #ui {
-      position: absolute; top: 10px; left: 10px; right: 10px;
+      position: absolute; top: 10px; left: 15px; right: 15px;
       display: flex; justify-content: space-between; font-size: 18px; font-weight: bold;
+      text-shadow: 1px 1px 3px #000; z-index: 5;
     }
     #overlay {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(0,0,0,0.85); display: flex; flex-direction: column;
-      justify-content: center; align-items: center; z-index: 10;
+      justify-content: center; align-items: center; z-index: 10; padding: 20px;
     }
     button {
-      padding: 12px 24px; font-size: 18px; background: #ff9800; color: #fff;
-      border: none; border-radius: 25px; margin-top: 15px; font-weight: bold; cursor: pointer;
+      padding: 14px 28px; font-size: 20px; background: #ff9800; color: #fff;
+      border: none; border-radius: 30px; margin-top: 20px; font-weight: bold;
+      box-shadow: 0 4px 10px rgba(255,152,0,0.4); cursor: pointer;
     }
+    .rank-s { color: #ffd700; font-size: 32px; font-weight: bold; }
+    .rank-a { color: #ff4081; font-size: 28px; font-weight: bold; }
+    .rank-b { color: #00e676; font-size: 28px; font-weight: bold; }
+    .rank-c { color: #29b6f6; font-size: 28px; font-weight: bold; }
   </style>
 </head>
 <body>
 
 <div id="game-container">
   <div id="ui">
+    <div id="hp">HP: ❤️❤️❤️</div>
     <div id="score">SCORE: 0</div>
-    <div id="timer">TIME: 180</div>
+    <div id="timer">180s</div>
   </div>
   <canvas id="gameCanvas"></canvas>
   <div id="overlay">
     <h1 id="title">落ちものアクション</h1>
-    <p id="desc">左右タップで操作してアイテムを集めよう！</p>
+    <p id="desc">画面の左右を長押しして移動！<br>アイテムを集めて3分間生き残ろう！</p>
     <button id="start-btn" onclick="startGame()">ゲームスタート</button>
   </div>
 </div>
@@ -48,62 +62,122 @@
 <audio id="bgm" src="bgm.mp3" loop></audio>
 
 <script>
+// Safariの長押しメニューや各種タッチデフォルト動作を抑制
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-
 canvas.width = 480;
 canvas.height = 800;
 
-const playerImg = new Image(); playerImg.src = 'player.png';
-const itemImg = new Image();   itemImg.src = 'item.png';
-const bombImg = new Image();   bombImg.src = 'bomb.png';
-const bgm = document.getElementById('bgm');
+// グリーンバック透明化関数
+function loadChromaKeyImage(src) {
+  const img = new Image();
+  const processedImg = new Image();
+  img.crossOrigin = "Anonymous";
+  img.onload = () => {
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = img.width;
+    tempCanvas.height = img.height;
+    const tempCtx = tempCanvas.getContext('2d');
+    tempCtx.drawImage(img, 0, 0);
+    const imgData = tempCtx.getImageData(0, 0, img.width, img.height);
+    const data = imgData.data;
+    
+    // 緑色のピクセルを検出してアルファ値を0（透明）にする
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i+1], b = data[i+2];
+      if (g > 100 && r < 100 && b < 100) { data[i+3] = 0; }
+    }
+    tempCtx.putImageData(imgData, 0, 0);
+    processedImg.src = tempCanvas.toDataURL();
+  };
+  img.src = src;
+  return processedImg;
+}
+
+// 素材画像の読み込み（クロマキー適用）
+const playerImg = loadChromaKeyImage('player.png');
+const itemImg   = loadChromaKeyImage('item.png');
+const bombImg   = loadChromaKeyImage('bomb.png');
+const bgm       = document.getElementById('bgm');
 
 let score = 0;
+let hp = 3;
 let timeLeft = 180;
-let gameOver = false;
 let gameInterval, timerInterval, spawnInterval;
 
-const player = { x: 200, y: 680, w: 80, h: 80, speed: 8, dx: 0 };
+const player = { x: 200, y: 680, w: 80, h: 80, speed: 10, dx: 0 };
 let items = [];
 
-window.addEventListener('touchstart', (e) => {
+// 操作系：画面の左右タップ・長押し検知
+function handleTouch(e) {
+  e.preventDefault();
+  if (e.touches.length === 0) { player.dx = 0; return; }
   const touchX = e.touches[0].clientX;
   const rect = canvas.getBoundingClientRect();
   const canvasTouchX = touchX - rect.left;
-  if (canvasTouchX < rect.width / 2) player.dx = -player.speed;
-  else player.dx = player.speed;
-});
+  
+  if (canvasTouchX < rect.width / 2) {
+    player.dx = -player.speed; // 左半分タップで左へ
+  } else {
+    player.dx = player.speed;  // 右半分タップで右へ
+  }
+}
 
-window.addEventListener('touchend', () => { player.dx = 0; });
+window.addEventListener('touchstart', handleTouch, { passive: false });
+window.addEventListener('touchmove', handleTouch, { passive: false });
+window.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 0) player.dx = 0;
+  else handleTouch(e);
+}, { passive: false });
 
 function startGame() {
   score = 0;
+  hp = 3;
   timeLeft = 180;
   items = [];
-  gameOver = false;
   player.x = 200;
   
+  updateUI();
   document.getElementById('overlay').style.display = 'none';
   bgm.currentTime = 0;
   bgm.play().catch(() => {});
 
+  clearInterval(gameInterval);
+  clearInterval(timerInterval);
+  clearInterval(spawnInterval);
+
   gameInterval = setInterval(update, 1000 / 60);
-  spawnInterval = setInterval(spawnItem, 600);
+  spawnInterval = setInterval(spawnItem, 400); // 湧き頻度アップ
   timerInterval = setInterval(() => {
     timeLeft--;
-    document.getElementById('timer').innerText = `TIME: ${timeLeft}`;
+    updateUI();
     if (timeLeft <= 0) endGame(true);
   }, 1000);
 }
 
+function updateUI() {
+  document.getElementById('score').innerText = `SCORE: ${score}`;
+  document.getElementById('timer').innerText = `${timeLeft}s`;
+  document.getElementById('hp').innerText = `HP: ` + '❤️'.repeat(hp) + '🖤'.repeat(3 - hp);
+}
+
 function spawnItem() {
-  const isBomb = Math.random() < 0.3;
+  // 時間経過で爆弾（障害物）の確率が最大50%まで増加
+  const bombRatio = 0.25 + (180 - timeLeft) / 180 * 0.25;
+  const isBomb = Math.random() < bombRatio;
+  
+  // スピードも時間経過で高速化（初期速度5〜12）
+  const baseSpeed = 5 + (180 - timeLeft) * 0.04;
+  
   items.push({
-    x: Math.random() * (canvas.width - 50),
-    y: -50,
-    w: 50, h: 50,
-    speed: 3 + (180 - timeLeft) * 0.03,
+    x: Math.random() * (canvas.width - 60),
+    y: -60,
+    w: 60, h: 60,
+    speed: baseSpeed + Math.random() * 2,
     type: isBomb ? 'bomb' : 'item'
   });
 }
@@ -115,6 +189,7 @@ function update() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   
+  // 自機描画
   if (playerImg.complete && playerImg.naturalWidth !== 0) {
     ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
   } else {
@@ -122,23 +197,33 @@ function update() {
     ctx.fillRect(player.x, player.y, player.w, player.h);
   }
 
+  // アイテム描画＆更新
   for (let i = items.length - 1; i >= 0; i--) {
     let item = items[i];
     item.y += item.speed;
 
     if (item.type === 'item') {
       if (itemImg.complete && itemImg.naturalWidth !== 0) ctx.drawImage(itemImg, item.x, item.y, item.w, item.h);
-      else { ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.arc(item.x+25, item.y+25, 25, 0, Math.PI*2); ctx.fill(); }
+      else { ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.arc(item.x+30, item.y+30, 30, 0, Math.PI*2); ctx.fill(); }
     } else {
       if (bombImg.complete && bombImg.naturalWidth !== 0) ctx.drawImage(bombImg, item.x, item.y, item.w, item.h);
       else { ctx.fillStyle = '#f44336'; ctx.fillRect(item.x, item.y, item.w, item.h); }
     }
 
-    if (item.x < player.x + player.w && item.x + item.w > player.x &&
-        item.y < player.y + player.h && item.y + item.h > player.y) {
-      if (item.type === 'item') score += 100;
-      else score = Math.max(0, score - 200);
-      document.getElementById('score').innerText = `SCORE: ${score}`;
+    // 当たり判定（判定領域を少しだけ優しく調整）
+    if (item.x < player.x + player.w - 10 && item.x + item.w > player.x + 10 &&
+        item.y < player.y + player.h - 10 && item.y + item.h > player.y + 10) {
+      if (item.type === 'item') {
+        score += 150;
+      } else {
+        hp--;
+        if (hp <= 0) {
+          updateUI();
+          endGame(false);
+          return;
+        }
+      }
+      updateUI();
       items.splice(i, 1);
       continue;
     }
@@ -153,17 +238,24 @@ function endGame(isClear) {
   clearInterval(spawnInterval);
   bgm.pause();
 
+  let rank = "C";
+  let rankClass = "rank-c";
+  if (score >= 5000) { rank = "S"; rankClass = "rank-s"; }
+  else if (score >= 3500) { rank = "A"; rankClass = "rank-a"; }
+  else if (score >= 2000) { rank = "B"; rankClass = "rank-b"; }
+
   const overlay = document.getElementById('overlay');
-  document.getElementById('title').innerText = isClear ? "CLEAR!" : "GAME OVER";
+  document.getElementById('title').innerText = isClear ? "🎉 CLEAR! 🎉" : "💥 GAME OVER 💥";
   
-  const shareText = encodeURIComponent(`落ちものアクションで【${score}点】を獲得しました！`);
+  const shareText = encodeURIComponent(`【落ちものアクション】\nスコア: ${score}点 (ランク: ${rank})\n${isClear ? "3分間見事生存！" : "途中リタイア…"}\nみんなも挑戦してみてね！`);
   const shareUrl = encodeURIComponent(window.location.href);
   
   document.getElementById('desc').innerHTML = `
-    最終スコア: <strong>${score}</strong> 点<br><br>
-    <a href="https://twitter.com/intent/tweet?text=${shareText}&url=${shareUrl}" target="_blank" style="color:#1da1f2; font-weight:bold;">X(Twitter)でスコアを共有</a>
+    最終スコア: <strong>${score}</strong> 点<br>
+    評価ランク: <span class="${rankClass}">${rank}</span><br><br>
+    <a href="https://twitter.com/intent/tweet?text=${shareText}&url=${shareUrl}" target="_blank" style="color:#1da1f2; font-weight:bold; font-size:18px; text-decoration:none;">📱 X(Twitter)で結果をシェア</a>
   `;
-  document.getElementById('start-btn').innerText = "もう一度遊ぶ";
+  document.getElementById('start-btn').innerText = "もう一度挑戦";
   overlay.style.display = 'flex';
 }
 </script>
